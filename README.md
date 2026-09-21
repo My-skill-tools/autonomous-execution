@@ -33,6 +33,8 @@ autonomous-execution/
 ├── scripts/
 │   ├── setup_autonomous.py           # 一键环境配置与规则注入脚本
 │   └── install-antigravity-proxy.ps1 # Antigravity 代理启动器一键安装脚本 (Windows)
+├── docs/
+│   └── antigravity-cockpit-proxy-guide.md # Cockpit Tools 启动场景的代理排查与修复方案
 ├── .gitignore
 └── README.md
 ```
@@ -90,6 +92,12 @@ powershell -ExecutionPolicy Bypass -File scripts/install-antigravity-proxy.ps1 -
 - 代理客户端 (如 Clash Verge) 已运行并监听指定端口
 
 **卸载：** 将快捷方式目标改回 `Antigravity.exe` 原始路径，删除 `%USERPROFILE%\antigravity-proxy\` 文件夹即可。
+
+### 4. Cockpit Tools 启动场景的代理方案
+
+通过 **Cockpit Tools 切换账号** 启动 Antigravity 时，Cockpit 直接以完整路径 spawn `Antigravity.exe`，**绕过了快捷方式启动器**，导致 `language_server.exe` 仍无代理环境变量而连不上 Google API。
+
+推荐开启 Cockpit Tools 自带的全局代理注入（修改 `~/.antigravity_cockpit/config.json` 的 `global_proxy_enabled` / `global_proxy_url`），完整根因分析、排查命令、修复与验证步骤见 [docs/antigravity-cockpit-proxy-guide.md](docs/antigravity-cockpit-proxy-guide.md)。
 
 ---
 
