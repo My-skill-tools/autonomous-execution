@@ -27,12 +27,13 @@
 
 ## 目录结构 (Directory Structure)
 
-```text
+```
 autonomous-execution/
 ├── SKILL.md                          # Skill 核心定义与执行指引 (Frontmatter + 执行准则)
 ├── scripts/
 │   ├── setup_autonomous.py           # 一键环境配置与规则注入脚本
-│   └── install-antigravity-proxy.ps1 # Antigravity 代理启动器一键安装脚本 (Windows)
+│   ├── install-antigravity-proxy.ps1 # Antigravity 代理启动器一键安装脚本 (Windows)
+│   └── setup-cockpit-proxy.ps1       # Cockpit Tools 全局代理注入一键配置 (自动检测系统代理端口)
 ├── docs/
 │   └── antigravity-cockpit-proxy-guide.md # Cockpit Tools 启动场景的代理排查与修复方案
 ├── .gitignore
@@ -97,7 +98,22 @@ powershell -ExecutionPolicy Bypass -File scripts/install-antigravity-proxy.ps1 -
 
 通过 **Cockpit Tools 切换账号** 启动 Antigravity 时，Cockpit 直接以完整路径 spawn `Antigravity.exe`，**绕过了快捷方式启动器**，导致 `language_server.exe` 仍无代理环境变量而连不上 Google API。
 
-推荐开启 Cockpit Tools 自带的全局代理注入（修改 `~/.antigravity_cockpit/config.json` 的 `global_proxy_enabled` / `global_proxy_url`），完整根因分析、排查命令、修复与验证步骤见 [docs/antigravity-cockpit-proxy-guide.md](docs/antigravity-cockpit-proxy-guide.md)。
+**一键配置（推荐）：**
+
+```powershell
+# 自动从系统代理检测端口并写入 Cockpit 配置
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1
+
+# 手动指定端口
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -ProxyUrl "http://127.0.0.1:7894"
+
+# 回滚
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -Disable
+```
+
+脚本会自动从 Windows 系统代理设置读取端口（适配 Clash Verge、超实惠加速、Clash for Windows 等所有开了「系统代理」模式的客户端），只修改 Cockpit 自身配置，不改动系统环境变量，不影响其他程序。
+
+完整根因分析、排查命令、修复与验证步骤见 [docs/antigravity-cockpit-proxy-guide.md](docs/antigravity-cockpit-proxy-guide.md)。
 
 ---
 

@@ -42,9 +42,35 @@ Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Setti
     Select-Object ProxyEnable, ProxyServer
 ```
 
-### 2.2 确认代理端口监听
+### 2.2 自动检测系统代理端口
+
+不同代理客户端的默认端口不一样，建议直接从系统代理设置里读取：
 
 ```powershell
+$ie = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings"
+if ($ie.ProxyEnable) {
+    $proxy = $ie.ProxyServer
+    Write-Host "系统代理: $proxy"
+    # 提取 host:port（兼容 "host:port" 和 "http=host:port;https=host:port" 两种格式）
+    if ($proxy -match '=') {
+        ($proxy -split ';' | Where-Object { $_ -match 'https=' } | ForEach-Object { ($_ -split '=',2)[1] })
+    } else { $proxy }
+} else { Write-Host "系统代理未开启" }
+```
+
+常见客户端默认 mixed 端口参考：
+
+| 客户端 | 默认端口 |
+| --- | --- |
+| Clash Verge / Clash Verge Rev | 7897 |
+| Clash for Windows | 7890 |
+| 超实惠加速 | 7894 |
+| V2RayN / NekoBox | 10809 (HTTP) / 10808 (SOCKS) |
+
+### 2.3 确认代理端口监听
+
+```powershell
+# 把 7897 换成你实际的代理端口
 $c = New-Object System.Net.Sockets.TcpClient
 try {
     $a = $c.BeginConnect('127.0.0.1', 7897, $null, $null)
@@ -52,7 +78,7 @@ try {
 } finally { $c.Close() }
 ```
 
-### 2.3 确认 Antigravity 的启动链路（父进程链）
+### 2.4 确认 Antigravity 的启动链路（父进程链）
 
 ```powershell
 Get-CimInstance Win32_Process -Filter "Name='Antigravity.exe' OR Name='language_server.exe'" |
@@ -68,7 +94,7 @@ Get-CimInstance Win32_Process -Filter "Name='Antigravity.exe' OR Name='language_
 
 若 `Parent` 是 `cockpit-tools.exe` 且 `ParentCmd` 是裸的 `Antigravity.exe` 路径，说明走的是 Cockpit spawn 链路，快捷方式启动器无效。
 
-### 2.4 读取运行中进程的环境变量（确认是否注入代理）
+### 2.5 读取运行中进程的环境变量（确认是否注入代理）
 
 ```powershell
 $code = @'
@@ -124,18 +150,40 @@ Add-Type -TypeDefinition $code -Language CSharp
 
 ### 方案 A（推荐）：开启 Cockpit Tools 全局代理注入
 
-Cockpit Tools 内置 `cockpit-cliproxy` sidecar（Rust），可将 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` 注入到它启动的所有 IDE 子进程。开关位于 `~/.antigravity_cockpit/config.json`：
+Cockpit Tools 内置 `cockpit-cliproxy` sidecar（Rust），可将 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` 注入到它启动的所有 IDE 子进程。开关位于 `~/.antigravity_cockpit/config.json`。
+
+> **关于"环境变量"的澄清**：这里的注入是**进程级别**的——只在 Cockpit 拉起的子进程里设置变量，不修改系统/用户级环境变量，不影响浏览器、git、npm 等其他程序。等同于在 cmd 里敲 `set HTTP_PROXY=xxx && Antigravity.exe`，进程结束就没了。
+
+#### 方式一：一键脚本（推荐，自动检测端口）
+
+仓库提供 `scripts/setup-cockpit-proxy.ps1`，自动从系统代理设置读取端口并写入 Cockpit 配置，适配 Clash Verge、超实惠加速、Clash for Windows 等所有开了「系统代理」模式的客户端：
+
+```powershell
+# 自动检测系统代理端口并配置
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1
+
+# 手动指定代理地址
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -ProxyUrl "http://127.0.0.1:7894"
+
+# 回滚（关闭注入）
+powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -Disable
+```
+
+脚本会自动完成：检测系统代理 → 验证端口监听 → 备份配置 → 关闭 Cockpit → 写入配置。
+
+#### 方式二：手动修改配置
 
 ```jsonc
+// ~/.antigravity_cockpit/config.json
 // 修改前
 "global_proxy_enabled": false,
 "global_proxy_url": "",
-// 修改后
+// 修改后（端口按实际代理客户端调整）
 "global_proxy_enabled": true,
 "global_proxy_url": "http://127.0.0.1:7897",
 ```
 
-**执行步骤：**
+手动执行步骤：
 
 ```powershell
 # 1. 备份配置
@@ -145,7 +193,7 @@ Copy-Item "$env:USERPROFILE\.antigravity_cockpit\config.json" `
 # 2. 先退出 Cockpit（防止退出时用内存旧值覆盖磁盘修改）
 Stop-Process -Name "cockpit-tools","cockpit-cliproxy" -Force
 
-# 3. 修改配置（或用编辑器打开 config.json 手动改）
+# 3. 修改配置（端口 7897 换成你实际的代理端口）
 $p = "$env:USERPROFILE\.antigravity_cockpit\config.json"
 $cfg = Get-Content $p -Raw
 $cfg = $cfg -replace '"global_proxy_enabled": false', '"global_proxy_enabled": true'
@@ -188,7 +236,7 @@ cockpit-tools.exe
 
 ## 4. 验证
 
-1. 从 Cockpit 启动 Antigravity 后，用 **2.4 的 PEB 方法**读取新进程环境变量，应出现：
+1. 从 Cockpit 启动 Antigravity 后，用 **2.5 的 PEB 方法**读取新进程环境变量，应出现：
    ```
    HTTP_PROXY=http://127.0.0.1:7897
    HTTPS_PROXY=http://127.0.0.1:7897
