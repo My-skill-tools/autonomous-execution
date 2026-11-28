@@ -30,6 +30,11 @@
 ```
 autonomous-execution/
 ├── SKILL.md                          # Skill 核心定义与执行指引 (Frontmatter + 执行准则)
+├── autonomous-client.bat             # 双击即用的 BAT 菜单客户端
+├── client/                           # 本地 Web 客户端 (Node.js, 零依赖)
+│   ├── server.js                     # 本地服务 + 系统操作 API
+│   ├── start-client.cmd              # Windows 一键启动
+│   └── public/                       # 浏览器界面
 ├── scripts/
 │   ├── setup_autonomous.py           # 一键环境配置与规则注入脚本
 │   ├── install-antigravity-proxy.ps1 # Antigravity 代理启动器一键安装脚本 (Windows)
@@ -39,6 +44,62 @@ autonomous-execution/
 ├── .gitignore
 └── README.md
 ```
+
+---
+
+## 双击即用 (BAT 菜单版)
+
+最省事的方式：直接双击仓库根目录的 `autonomous-client.bat`，按数字菜单操作，无需 Node / Python / 浏览器。
+
+```
+1. 注入全局自主规则
+2. 注入规则到指定工作区
+3. 安装 / 更新 Antigravity 代理启动器
+4. 卸载代理启动器
+5. 开启 Cockpit 代理注入
+6. 关闭 Cockpit 代理注入
+7. 启动 Antigravity
+8. 启动 Cockpit Tools
+9. 一键修复（同步 Cockpit 代理 + 安装启动器）
+0. 退出
+```
+
+打开菜单时会先显示环境状态（系统代理、端口监听、Antigravity、Cockpit、启动器、自主规则）。
+
+命令行也可直接查看状态或一键修复：
+
+```powershell
+autonomous-client.bat --status
+autonomous-client.bat --fix
+```
+
+> 实现：BAT 仅作启动器，菜单逻辑在 `scripts/client-menu.ps1`（Windows 自带 PowerShell 5.1，无第三方依赖）。
+
+---
+
+## 图形客户端 (Web Client)
+
+不想记命令的话，可以直接用本地 Web 客户端：双击 `client/start-client.cmd`，浏览器会自动打开操作面板。
+
+它把仓库里的脚本能力整合成可视化操作（读写由本机 Node 服务执行，仅监听 `127.0.0.1`）：
+
+- **环境总览**：系统代理、代理端口、Antigravity、Cockpit、启动器、自主规则状态一屏查看
+- **自主规则注入**：替代 `setup_autonomous.py`，支持全局与指定工作区（无需安装 Python）
+- **Antigravity 代理启动器**：安装 / 更新 / 卸载启动器，接管桌面与开始菜单快捷方式，并可一键启动
+- **Cockpit 代理注入**：开启 / 关闭全局代理（自动读取系统代理端口，修改前备份 `config.json.bak`），并可启动 Cockpit
+- **快捷操作**：直接打开 Cockpit / Gemini / 启动器配置目录
+
+**前置要求：** Node.js 18+（无需 `npm install`，零第三方依赖）。
+
+```powershell
+# 方式一：双击
+client\start-client.cmd
+
+# 方式二：命令行
+node client/server.js
+```
+
+默认地址 `http://127.0.0.1:17890`，端口被占用时会自动递增。关闭控制台窗口即停止服务。
 
 ---
 

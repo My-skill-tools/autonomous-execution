@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Autonomous Execution 客户端</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">AE</div>
+      <div class="brand-text">
+        <h1>Autonomous Execution</h1>
+        <p>Antigravity / Gemini 本地配置客户端</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill" id="connPill"><i></i><span>连接中</span></span>
+      <button class="btn ghost" id="refreshBtn">刷新状态</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="overview">
+      <div class="section-head">
+        <div>
+          <h2>环境总览</h2>
+          <p class="muted">所有状态实时读取自本机，点击右上角可刷新</p>
+        </div>
+        <span class="timestamp" id="updatedAt">--</span>
+      </div>
+
+      <div class="status-grid">
+        <article class="stat" id="stat-proxy">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">系统代理</span></div>
+          <div class="stat-value" data-field="proxy-value">检测中</div>
+          <div class="stat-sub" data-field="proxy-sub">--</div>
+        </article>
+
+        <article class="stat" id="stat-port">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">代理端口</span></div>
+          <div class="stat-value" data-field="port-value">检测中</div>
+          <div class="stat-sub" data-field="port-sub">--</div>
+        </article>
+
+        <article class="stat" id="stat-antigravity">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">Antigravity</span></div>
+          <div class="stat-value" data-field="ag-value">检测中</div>
+          <div class="stat-sub" data-field="ag-sub">--</div>
+        </article>
+
+        <article class="stat" id="stat-cockpit">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">Cockpit 代理</span></div>
+          <div class="stat-value" data-field="cockpit-value">检测中</div>
+          <div class="stat-sub" data-field="cockpit-sub">--</div>
+        </article>
+
+        <article class="stat" id="stat-launcher">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">代理启动器</span></div>
+          <div class="stat-value" data-field="launcher-value">检测中</div>
+          <div class="stat-sub" data-field="launcher-sub">--</div>
+        </article>
+
+        <article class="stat" id="stat-rules">
+          <div class="stat-top"><span class="dot"></span><span class="stat-label">自主规则</span></div>
+          <div class="stat-value" data-field="rules-value">检测中</div>
+          <div class="stat-sub" data-field="rules-sub">--</div>
+        </article>
+      </div>
+    </section>
+
+    <div class="card-grid">
+      <section class="card">
+        <div class="card-head">
+          <div class="icon-box">01</div>
+          <div>
+            <h3>自主规则注入</h3>
+            <p class="muted">写入 ~/.gemini 规则并开启 turbo 执行策略</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>工作区目录（可选）</span>
+          <input type="text" id="workspacePath" placeholder="例如 D:\my-project，留空则只写全局">
+        </label>
+
+        <div class="btn-row">
+          <button class="btn primary" data-action="setup_global">写入全局规则</button>
+          <button class="btn" data-action="setup_workspace">全局 + 工作区</button>
+        </div>
+
+        <div class="meta-list" id="rulesMeta">
+          <div class="meta-row"><span>GEMINI.md</span><b data-rule="gemini">--</b></div>
+          <div class="meta-row"><span>config/AGENTS.md</span><b data-rule="agents">--</b></div>
+          <div class="meta-row"><span>config/GEMINI.md</span><b data-rule="config-gemini">--</b></div>
+          <div class="meta-row"><span>Turbo 策略</span><b data-rule="turbo">--</b></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="icon-box">02</div>
+          <div>
+            <h3>Antigravity 代理启动器</h3>
+            <p class="muted">生成 .cmd 启动器并接管桌面 / 开始菜单快捷方式</p>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <label class="field">
+            <span>代理地址</span>
+            <input type="text" id="proxyHost" value="127.0.0.1" placeholder="127.0.0.1">
+          </label>
+          <label class="field narrow">
+            <span>端口</span>
+            <input type="number" id="proxyPort" value="7897" min="1" max="65535">
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn primary" data-action="install_launcher">安装 / 更新</button>
+          <button class="btn" data-action="launch_antigravity">启动 Antigravity</button>
+          <button class="btn danger" data-action="uninstall_launcher">卸载</button>
+        </div>
+
+        <div class="meta-list" id="launcherMeta">
+          <div class="meta-row"><span>启动器文件</span><b data-launcher="file">--</b></div>
+          <div class="meta-row"><span>快捷方式</span><b data-launcher="shortcuts">--</b></div>
+          <div class="meta-row"><span>Antigravity 路径</span><b data-launcher="exe">--</b></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="icon-box">03</div>
+          <div>
+            <h3>Cockpit 代理注入</h3>
+            <p class="muted">解决从 Cockpit 切换账号启动 Antigravity 进不去</p>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>代理地址（留空自动读取系统代理）</span>
+          <input type="text" id="cockpitProxyUrl" placeholder="http://127.0.0.1:7897">
+        </label>
+
+        <div class="btn-row">
+          <button class="btn primary" data-action="cockpit_enable">开启代理注入</button>
+          <button class="btn" data-action="cockpit_disable">关闭</button>
+          <button class="btn" data-action="launch_cockpit">启动 Cockpit</button>
+        </div>
+
+        <div class="meta-list" id="cockpitMeta">
+          <div class="meta-row"><span>配置文件</span><b data-cockpit="config">--</b></div>
+          <div class="meta-row"><span>当前状态</span><b data-cockpit="state">--</b></div>
+          <div class="meta-row"><span>进程</span><b data-cockpit="process">--</b></div>
+        </div>
+
+        <p class="hint">修改前会自动备份为 config.json.bak，并关闭 Cockpit 防止旧值覆盖。改完需重启 Cockpit。</p>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div class="icon-box">04</div>
+          <div>
+            <h3>快捷操作</h3>
+            <p class="muted">快速定位配置与安装目录</p>
+          </div>
+        </div>
+
+        <div class="btn-row vertical">
+          <button class="btn wide" data-action="open_cockpit">打开 Cockpit 配置目录</button>
+          <button class="btn wide" data-action="open_gemini">打开 Gemini 配置目录</button>
+          <button class="btn wide" data-action="open_launcher">打开启动器目录</button>
+        </div>
+
+        <div class="note-box">
+          <strong>原理</strong>
+          <p>页面只是界面，真正的读写由本机 Node 服务执行，权限与你手动运行 PowerShell 一致。服务仅监听 127.0.0.1。</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="log-panel">
+      <div class="log-head">
+        <h2>操作日志</h2>
+        <button class="btn ghost small" id="clearLogBtn">清空</button>
+      </div>
+      <div class="log-body" id="logBody">
+        <div class="log-empty">等待操作...</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
