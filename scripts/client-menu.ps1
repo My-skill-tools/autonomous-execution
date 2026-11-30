@@ -377,7 +377,7 @@ function Install-Launcher([int]$Port, [string]$ProxyHost = '127.0.0.1') {
         'set NO_PROXY=localhost,127.0.0.1,::1',
         'set no_proxy=localhost,127.0.0.1,::1',
         '',
-        "start `"`" `"$ag`""
+        "start `"`" `"$ag`" --remote-debugging-port=0 %*"
     )
     Set-Content -LiteralPath $LauncherCmd -Value $lines -Encoding ASCII
     Write-Ok "启动器: $LauncherCmd"
