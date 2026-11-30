@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Antigravity 代理启动器 - Windows 一键安装脚本
 
@@ -56,7 +56,9 @@ param(
     # 代理服务器端口，默认 Clash Verge mixed 端口
     [int]$ProxyPort = 7897,
     # 启动器安装目录，默认用户目录下 antigravity-proxy 文件夹
-    [string]$InstallDir = "$env:USERPROFILE\antigravity-proxy"
+    [string]$InstallDir = "$env:USERPROFILE\antigravity-proxy",
+    # 是否附带 --remote-debugging-port=0（Obsidian Prism 等 CDP 注入型插件依赖），默认开启
+    [bool]$EnableCdp = $true
 )
 
 $ErrorActionPreference = 'Stop'
@@ -141,6 +143,8 @@ Write-OK "Directory ready."
 # 只影响 Antigravity 及其子进程，不影响系统其他程序
 Write-Step "Creating launcher script..."
 $launcherPath = Join-Path $InstallDir 'antigravity-launcher.cmd'
+# CDP 调试端口：Obsidian Prism 等插件通过 CDP 注入界面，缺失则插件不生效
+$cdpSwitch = if ($EnableCdp) { ' --remote-debugging-port=0' } else { '' }
 $launcherContent = @"
 @echo off
 REM ============================================
@@ -160,7 +164,7 @@ set all_proxy=$SocksProxyUrl
 set NO_PROXY=localhost,127.0.0.1,::1
 set no_proxy=localhost,127.0.0.1,::1
 
-start "" "$agExe"
+start "" "$agExe"$cdpSwitch %*
 "@
 Set-Content -Path $launcherPath -Value $launcherContent -Encoding ASCII
 Write-OK "Launcher: $launcherPath"
@@ -171,9 +175,10 @@ Write-OK "Launcher: $launcherPath"
 Write-Step "Configuring shortcuts..."
 $shell = New-Object -ComObject WScript.Shell
 
+$desktopDir = [Environment]::GetFolderPath('Desktop')
 $shortcuts = @(
     @{ Path = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Antigravity.lnk"; Desc = "Start Menu" },
-    @{ Path = "$env:USERPROFILE\Desktop\Antigravity.lnk"; Desc = "Desktop" }
+    @{ Path = (Join-Path $desktopDir 'Antigravity.lnk'); Desc = "Desktop ($desktopDir)" }
 )
 
 foreach ($sc in $shortcuts) {

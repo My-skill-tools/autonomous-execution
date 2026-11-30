@@ -45,10 +45,10 @@ function Write-Err($msg) {
     Write-Host "  [ERR] $msg" -ForegroundColor Red
 }
 
-function Test-PortListening($host, $port) {
+function Test-PortListening($addr, $port) {
     $c = New-Object System.Net.Sockets.TcpClient
     try {
-        $ar = $c.BeginConnect($host, $port, $null, $null)
+        $ar = $c.BeginConnect($addr, $port, $null, $null)
         if ($ar.AsyncWaitHandle.WaitOne(1500)) {
             $c.EndConnect($ar)
             return $true

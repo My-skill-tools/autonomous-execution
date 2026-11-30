@@ -137,6 +137,8 @@ python scripts/setup_autonomous.py --workspace
 3. Antigravity 及其所有子进程 (包括 `language_server.exe`) 继承代理设置
 4. 不设置用户级持久环境变量，浏览器、CLI 工具等不受影响
 
+> 启动器默认附带 `--remote-debugging-port=0`，这是 Obsidian Prism 等通过 CDP 注入界面的插件所必需的。若不需要可加 `-EnableCdp $false` 关闭；启动器同时会把快捷方式上的其他参数原样转发给 Antigravity。
+
 **安装：**
 
 ```powershell
