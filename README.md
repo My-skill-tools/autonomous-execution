@@ -60,11 +60,13 @@ autonomous-execution/
 6. 关闭 Cockpit 代理注入
 7. 启动 Antigravity
 8. 启动 Cockpit Tools
-9. 一键修复（同步 Cockpit 代理 + 安装启动器）
+9. 一键修复（Cockpit 代理 + Antigravity / Codex 启动器）
+10. 安装 / 更新 Codex 代理启动器
+11. 卸载 Codex 代理启动器
 0. 退出
 ```
 
-打开菜单时会先显示环境状态（系统代理、端口监听、Antigravity、Cockpit、启动器、自主规则）。
+打开菜单时会先显示环境状态（系统代理、端口监听、Antigravity、Cockpit、代理启动器、Codex 代理、自主规则）。
 
 命令行也可直接查看状态或一键修复：
 

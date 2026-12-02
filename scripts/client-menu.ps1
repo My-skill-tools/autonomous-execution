@@ -16,6 +16,9 @@ $CockpitDir    = Join-Path $UserHome '.antigravity_cockpit'
 $CockpitConfig = Join-Path $CockpitDir 'config.json'
 $LauncherDir   = Join-Path $UserHome 'antigravity-proxy'
 $LauncherCmd   = Join-Path $LauncherDir 'antigravity-launcher.cmd'
+$CodexBinDir   = Join-Path $env:APPDATA 'npm'
+$CodexWrapper  = Join-Path $CodexBinDir 'codex-proxy.cmd'
+$CodexShortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Codex (Proxy).lnk'
 $GeminiDir     = Join-Path $UserHome '.gemini'
 $GeminiCfgDir  = Join-Path $GeminiDir 'config'
 
@@ -170,6 +173,17 @@ function Get-LauncherInfo {
     return [pscustomobject]@{ Exists = $exists; Port = $port; Linked = $linked }
 }
 
+function Get-CodexInfo {
+    $exists = Test-Path -LiteralPath $CodexWrapper
+    $port = 0
+    if ($exists) {
+        $m = Select-String -LiteralPath $CodexWrapper -Pattern 'HTTPS_PROXY=http://[^:]+:(\d+)' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($m) { $port = [int]$m.Matches[0].Groups[1].Value }
+    }
+    $linked = Test-Path -LiteralPath $CodexShortcut
+    return [pscustomobject]@{ Exists = $exists; Port = $port; Linked = $linked }
+}
+
 function Get-RulesInfo {
     $files = @(
         (Join-Path $GeminiDir 'GEMINI.md'),
@@ -255,6 +269,17 @@ function Show-Status {
         }
     } else {
         Write-Host '  代理启动器      未安装' -ForegroundColor Yellow
+    }
+
+    $cx = Get-CodexInfo
+    if ($cx.Exists) {
+        if ($cx.Linked) {
+            Write-Host "  Codex 代理      已安装 / 端口 $($cx.Port) / 桌面快捷方式已创建" -ForegroundColor Green
+        } else {
+            Write-Host "  Codex 代理      已安装 / 端口 $($cx.Port) / 无桌面快捷方式" -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host '  Codex 代理      未安装' -ForegroundColor Yellow
     }
 
     if ($rules.Installed) {
@@ -440,6 +465,98 @@ function Uninstall-Launcher {
     }
 }
 
+function Find-CodexShim {
+    $c = Join-Path $CodexBinDir 'codex.cmd'
+    if (Test-Path -LiteralPath $c) { return $c }
+    $cmd = Get-Command 'codex.cmd' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { return $cmd.Source }
+    return $null
+}
+
+function Install-CodexProxy([int]$Port, [string]$ProxyHost = '127.0.0.1') {
+    Write-Title '安装 Codex 代理启动器'
+    if ($Port -lt 1 -or $Port -gt 65535) {
+        Write-Err '端口无效'
+        return
+    }
+
+    $codex = Find-CodexShim
+    if (-not $codex) {
+        Write-Err '未找到 codex.cmd，请先执行: npm install -g @openai/codex'
+        return
+    }
+
+    if (Test-Port $ProxyHost $Port) {
+        Write-Ok "代理端口 $ProxyHost`:$Port 监听正常"
+    } else {
+        Write-Warn "代理端口 $ProxyHost`:$Port 未监听，启动代理客户端后仍可生效"
+    }
+
+    if (-not (Test-Path -LiteralPath $CodexBinDir)) {
+        New-Item -ItemType Directory -Path $CodexBinDir -Force | Out-Null
+    }
+
+    # 统一用 http://：mixed 端口支持 CONNECT，避免部分实现不支持 socks5
+    $httpUrl = "http://${ProxyHost}:$Port"
+    # 先拼好整行：直接写在数组里会因逗号优先级被拆成多个元素
+    $callLine = 'call "' + $codex + '" %*'
+    $lines = @(
+        '@echo off',
+        'REM ============================================',
+        'REM Codex Proxy Launcher (generated)',
+        'REM Injects process-level proxy env vars before calling codex.cmd.',
+        'REM Only affects this console process.',
+        'REM ============================================',
+        '',
+        "set HTTP_PROXY=$httpUrl",
+        "set HTTPS_PROXY=$httpUrl",
+        "set http_proxy=$httpUrl",
+        "set https_proxy=$httpUrl",
+        "set ALL_PROXY=$httpUrl",
+        "set all_proxy=$httpUrl",
+        'set NO_PROXY=localhost,127.0.0.1,::1',
+        'set no_proxy=localhost,127.0.0.1,::1',
+        '',
+        $callLine,
+        'exit /b %ERRORLEVEL%'
+    )
+    Set-Content -LiteralPath $CodexWrapper -Value $lines -Encoding ASCII
+    Write-Ok "启动器: $CodexWrapper"
+
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $sc = $shell.CreateShortcut($CodexShortcut)
+        $sc.TargetPath = $CodexWrapper
+        $sc.WorkingDirectory = $UserHome
+        $sc.IconLocation = "$env:SystemRoot\System32\cmd.exe,0"
+        $sc.Save()
+        Write-Ok "快捷方式: $CodexShortcut"
+    } catch {
+        Write-Warn "快捷方式失败: $($_.Exception.Message)"
+    }
+    Write-Info '用法: 终端执行 codex-proxy，或双击桌面 Codex (Proxy)'
+}
+
+function Uninstall-CodexProxy {
+    Write-Title '卸载 Codex 代理启动器'
+    if (Test-Path -LiteralPath $CodexWrapper) {
+        $content = Get-Content -LiteralPath $CodexWrapper -Raw
+        if ($content -match 'Codex Proxy Launcher') {
+            Remove-Item -LiteralPath $CodexWrapper -Force
+            Write-Ok "已删除: $CodexWrapper"
+        } else {
+            Write-Warn "跳过（非本脚本创建）: $CodexWrapper"
+        }
+    } else {
+        Write-Info 'Codex 代理启动器未安装'
+    }
+
+    if (Test-Path -LiteralPath $CodexShortcut) {
+        Remove-Item -LiteralPath $CodexShortcut -Force
+        Write-Ok "已删除: $CodexShortcut"
+    }
+}
+
 function Set-CockpitProxy([bool]$Enable, [string]$Url = '') {
     if ($Enable) {
         Write-Title '开启 Cockpit 全局代理注入'
@@ -551,8 +668,20 @@ function Invoke-Fix {
     Write-Info "检测到系统代理: $($sp.Url)"
     Set-CockpitProxy -Enable $true -Url $sp.Url
     Install-Launcher -Port $sp.Port
+    Install-CodexProxy -Port $sp.Port
     Write-Ok '一键修复完成'
     Write-Info '请重启 Cockpit，再从 Cockpit 切换账号启动 Antigravity'
+}
+
+function Read-ProxyPort {
+    $sp = Get-SystemProxy
+    $defaultPort = 7897
+    if ($sp.Port -gt 0) { $defaultPort = $sp.Port }
+    $inputPort = Read-Host "   代理端口 [$defaultPort]"
+    if (-not $inputPort) { return $defaultPort }
+    if ($inputPort -match '^\d+$') { return [int]$inputPort }
+    Write-Err '端口必须是数字'
+    return 0
 }
 
 # ------------------------------------------------------------
@@ -585,10 +714,12 @@ while (-not $Quit) {
     Write-Host '   6. 关闭 Cockpit 代理注入'
     Write-Host '   7. 启动 Antigravity'
     Write-Host '   8. 启动 Cockpit Tools'
-    Write-Host '   9. 一键修复（同步 Cockpit 代理 + 安装启动器）'
+    Write-Host '   9. 一键修复（Cockpit 代理 + Antigravity / Codex 启动器）'
+    Write-Host '  10. 安装 / 更新 Codex 代理启动器'
+    Write-Host '  11. 卸载 Codex 代理启动器'
     Write-Host '   0. 退出'
     Write-Host ''
-    $choice = Read-Host '   请选择 [0-9]'
+    $choice = Read-Host '   请选择 [0-9 / 10 / 11]'
 
     switch ($choice) {
         '1' {
@@ -603,19 +734,7 @@ while (-not $Quit) {
             }
         }
         '3' {
-            $sp = Get-SystemProxy
-            $defaultPort = 7897
-            if ($sp.Port -gt 0) { $defaultPort = $sp.Port }
-            $inputPort = Read-Host "   代理端口 [$defaultPort]"
-            $port = $defaultPort
-            if ($inputPort) {
-                if ($inputPort -match '^\d+$') {
-                    $port = [int]$inputPort
-                } else {
-                    Write-Err '端口必须是数字'
-                    $port = 0
-                }
-            }
+            $port = Read-ProxyPort
             if ($port -gt 0) { Install-Launcher -Port $port }
         }
         '4' {
@@ -643,11 +762,18 @@ while (-not $Quit) {
         '9' {
             Invoke-Fix
         }
+        '10' {
+            $port = Read-ProxyPort
+            if ($port -gt 0) { Install-CodexProxy -Port $port }
+        }
+        '11' {
+            Uninstall-CodexProxy
+        }
         '0' {
             $Quit = $true
         }
         default {
-            Write-Warn '无效选择，请输入 0-9'
+            Write-Warn '无效选择，请输入 0-9、10 或 11'
         }
     }
 
