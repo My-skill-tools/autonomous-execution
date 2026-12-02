@@ -147,20 +147,34 @@ $launcherPath = Join-Path $InstallDir 'antigravity-launcher.cmd'
 $cdpSwitch = if ($EnableCdp) { ' --remote-debugging-port=0' } else { '' }
 $launcherContent = @"
 @echo off
+setlocal enabledelayedexpansion
 REM ============================================
 REM Antigravity Proxy Launcher
 REM 用途: 启动 Antigravity 并注入代理环境变量
 REM 原理: 通过进程级环境变量让 Antigravity 及其子进程
 REM       (包括 language_server.exe) 走代理服务器
+REM 端口: 每次启动读取系统代理当前端口, 换端口无需重装
 REM 注意: 不影响系统中其他程序的代理设置
 REM ============================================
 
-set HTTP_PROXY=$HttpProxyUrl
-set HTTPS_PROXY=$HttpProxyUrl
-set http_proxy=$HttpProxyUrl
-set https_proxy=$HttpProxyUrl
-set ALL_PROXY=$SocksProxyUrl
-set all_proxy=$SocksProxyUrl
+set "FALLBACK_PORT=$ProxyPort"
+set "PORT="
+for /f "tokens=3" %%a in ('reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings" /v ProxyServer 2^>nul ^| findstr /i "ProxyServer"') do set "SERVER=%%a"
+if defined SERVER (
+  set "SERVER=!SERVER:http://=!"
+  set "PORT=!SERVER:*:=!"
+)
+if defined PORT for /f "delims=0123456789" %%v in ("!PORT!") do set "PORT="
+if not defined PORT set "PORT=%FALLBACK_PORT%"
+
+set "PROXY=http://127.0.0.1:!PORT!"
+set "SOCKS=socks5://127.0.0.1:!PORT!"
+set HTTP_PROXY=!PROXY!
+set HTTPS_PROXY=!PROXY!
+set http_proxy=!PROXY!
+set https_proxy=!PROXY!
+set ALL_PROXY=!SOCKS!
+set all_proxy=!SOCKS!
 set NO_PROXY=localhost,127.0.0.1,::1
 set no_proxy=localhost,127.0.0.1,::1
 

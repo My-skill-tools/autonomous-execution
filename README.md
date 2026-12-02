@@ -153,6 +153,8 @@ powershell -ExecutionPolicy Bypass -File scripts/install-antigravity-proxy.ps1 -
 
 安装后点击桌面或开始菜单的 Antigravity 图标即可自动走代理，无需开启 TUN 模式。
 
+> 启动器每次运行都会读取 Windows 系统代理的当前端口（注册表 `ProxyServer`），因此代理客户端换端口后无需重装；只有读取失败时才回退到安装时记录的端口。
+
 **前置要求：**
 - 已安装 Google Antigravity
 - 代理客户端 (如 Clash Verge) 已运行并监听指定端口
@@ -177,6 +179,8 @@ powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -Disabl
 ```
 
 脚本会自动从 Windows 系统代理设置读取端口（适配 Clash Verge、超实惠加速、Clash for Windows 等所有开了「系统代理」模式的客户端），只修改 Cockpit 自身配置，不改动系统环境变量，不影响其他程序。
+
+> **端口漂移：** Cockpit 的 `global_proxy_url` 是静态值，部分客户端每次重启会换端口（如 7897 → 8004）。此时菜单状态栏会提示「系统代理端口已变为 xxxx，请运行 9 同步」，跑一次 `9` 一键修复即可。若想彻底避免，建议在代理客户端里把混合端口固定下来。
 
 完整根因分析、排查命令、修复与验证步骤见 [docs/antigravity-cockpit-proxy-guide.md](docs/antigravity-cockpit-proxy-guide.md)。
 

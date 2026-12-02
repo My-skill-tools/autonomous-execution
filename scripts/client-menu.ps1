@@ -235,7 +235,13 @@ function Show-Status {
     if (-not $ck.Exists) {
         Write-Host '  Cockpit 配置    不存在（请先启动一次 Cockpit）' -ForegroundColor Red
     } elseif ($ck.Enabled) {
-        Write-Host "  Cockpit 代理    已开启 $($ck.Url)" -ForegroundColor Green
+        $ckPort = 0
+        if ($ck.Url -match ':(\d+)\s*$') { $ckPort = [int]$Matches[1] }
+        if ($sp.Port -gt 0 -and $ckPort -ne $sp.Port) {
+            Write-Host "  Cockpit 代理    已开启 $($ck.Url)，但系统代理端口已变为 $($sp.Port)，请运行 9 同步" -ForegroundColor Yellow
+        } else {
+            Write-Host "  Cockpit 代理    已开启 $($ck.Url)" -ForegroundColor Green
+        }
     } else {
         Write-Host '  Cockpit 代理    未开启' -ForegroundColor Yellow
     }
@@ -358,22 +364,35 @@ function Install-Launcher([int]$Port, [string]$ProxyHost = '127.0.0.1') {
         New-Item -ItemType Directory -Path $LauncherDir -Force | Out-Null
     }
 
-    $httpUrl = "http://${ProxyHost}:$Port"
-    $socksUrl = "socks5://${ProxyHost}:$Port"
     $lines = @(
         '@echo off',
+        'setlocal enabledelayedexpansion',
         'REM ============================================',
         'REM Antigravity Proxy Launcher',
-        'REM Injects process-level proxy env vars before launching Antigravity.',
+        'REM Reads the current Windows system proxy port at every launch,',
+        'REM so a changed port in Clash does not require reinstalling.',
+        'REM Falls back to the port recorded when this file was generated.',
         'REM Only affects Antigravity and its child processes.',
         'REM ============================================',
         '',
-        "set HTTP_PROXY=$httpUrl",
-        "set HTTPS_PROXY=$httpUrl",
-        "set http_proxy=$httpUrl",
-        "set https_proxy=$httpUrl",
-        "set ALL_PROXY=$socksUrl",
-        "set all_proxy=$socksUrl",
+        "set `"FALLBACK_PORT=$Port`"",
+        'set "PORT="',
+        'for /f "tokens=3" %%a in (''reg query "HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings" /v ProxyServer 2^>nul ^| findstr /i "ProxyServer"'') do set "SERVER=%%a"',
+        'if defined SERVER (',
+        '  set "SERVER=!SERVER:http://=!"',
+        '  set "PORT=!SERVER:*:=!"',
+        ')',
+        'if defined PORT for /f "delims=0123456789" %%v in ("!PORT!") do set "PORT="',
+        'if not defined PORT set "PORT=%FALLBACK_PORT%"',
+        '',
+        'set "PROXY=http://127.0.0.1:!PORT!"',
+        'set "SOCKS=socks5://127.0.0.1:!PORT!"',
+        'set HTTP_PROXY=!PROXY!',
+        'set HTTPS_PROXY=!PROXY!',
+        'set http_proxy=!PROXY!',
+        'set https_proxy=!PROXY!',
+        'set ALL_PROXY=!SOCKS!',
+        'set all_proxy=!SOCKS!',
         'set NO_PROXY=localhost,127.0.0.1,::1',
         'set no_proxy=localhost,127.0.0.1,::1',
         '',
