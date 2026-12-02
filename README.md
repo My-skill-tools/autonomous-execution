@@ -178,6 +178,32 @@ powershell -ExecutionPolicy Bypass -File scripts/setup-cockpit-proxy.ps1 -Disabl
 
 完整根因分析、排查命令、修复与验证步骤见 [docs/antigravity-cockpit-proxy-guide.md](docs/antigravity-cockpit-proxy-guide.md)。
 
+### 5. Codex CLI 代理启动器 (Windows / Codex Proxy Launcher)
+
+Codex CLI 是终端程序，不读取 Windows 系统代理（WinINET 注册表设置），只识别 `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` 环境变量。开启系统代理后浏览器正常，但 `codex` 仍然连接超时。
+
+本脚本生成一个 `codex-proxy` 包装器，在进程级注入代理环境变量后调用真实的 `codex`，不写入任何用户/系统环境变量。
+
+**安装：**
+
+```powershell
+# 自动读取 Windows 系统代理端口
+powershell -ExecutionPolicy Bypass -File scripts/install-codex-proxy.ps1
+
+# 手动指定端口
+powershell -ExecutionPolicy Bypass -File scripts/install-codex-proxy.ps1 -ProxyPort 8004
+
+# 卸载
+powershell -ExecutionPolicy Bypass -File scripts/install-codex-proxy.ps1 -Uninstall
+```
+
+安装后：
+
+- 在任意终端用 `codex-proxy` 替代 `codex`，参数原样转发
+- 包装器默认落在 `%APPDATA%\npm\codex-proxy.cmd`（该目录已在 PATH 中），无需改 PATH
+- 桌面会生成 `Codex (Proxy)` 快捷方式
+- 直接运行 `codex` 仍不走代理，必须使用 `codex-proxy`
+
 ---
 
 ## License
