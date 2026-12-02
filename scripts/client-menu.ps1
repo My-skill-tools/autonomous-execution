@@ -574,6 +574,81 @@ function Invoke-Fix {
     Write-Info '请重启 Cockpit，再从 Cockpit 切换账号启动 Antigravity'
 }
 
+function Test-ProxyConnectivity {
+    Write-Title '代理连通性检测'
+    $sp = Get-SystemProxy
+    if (-not $sp.Enabled -or -not $sp.Url) {
+        Write-Err '系统代理未开启，请在代理客户端中开启系统代理'
+        return
+    }
+    if (-not (Test-Port $sp.Host $sp.Port)) {
+        Write-Err "代理端口 $($sp.Host):$($sp.Port) 未监听"
+        return
+    }
+    Write-Info "系统代理: $($sp.Url)"
+    Write-Info 'Antigravity 依赖以下 Google 端点，任一超时都会导致无法进入'
+    Write-Host ''
+
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    # PowerShell 5.1 默认未加载 System.Net.Http，需要显式引入
+    try { Add-Type -AssemblyName System.Net.Http -ErrorAction Stop } catch { }
+    $endpoints = @(
+        @{ Name = 'google.com';        Url = 'https://www.google.com/generate_204';                       Ok = 204 },
+        @{ Name = 'accounts.google';   Url = 'https://accounts.google.com';                               Ok = @(200, 302) },
+        @{ Name = 'www.googleapis';    Url = 'https://www.googleapis.com/oauth2/v2/userinfo';             Ok = 401 },
+        @{ Name = 'cloudcode-pa';      Url = 'https://daily-cloudcode-pa.googleapis.com';                 Ok = @(200, 401, 404) }
+    )
+
+    $failed = 0
+    foreach ($e in $endpoints) {
+        $client = $null
+        $handler = $null
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $result = ''
+        $code = 0
+        try {
+            $handler = New-Object System.Net.Http.HttpClientHandler
+            $handler.Proxy = New-Object System.Net.WebProxy($sp.Url, $true)
+            $handler.UseProxy = $true
+            $client = New-Object System.Net.Http.HttpClient($handler)
+            $client.Timeout = [TimeSpan]::FromSeconds(8)
+            $resp = $client.GetAsync($e.Url).Result
+            if ($null -eq $resp) { throw '无响应' }
+            $code = [int]$resp.StatusCode
+            $result = "HTTP $code"
+        } catch {
+            $ex = $_.Exception
+            while ($ex.InnerException) { $ex = $ex.InnerException }
+            if ($ex -is [System.Threading.Tasks.TaskCanceledException] -or $ex.Message -match 'canceled|cancelled') {
+                $result = '超时'
+            } else {
+                $result = $ex.Message
+                if ($result.Length -gt 50) { $result = $result.Substring(0, 50) + '...' }
+            }
+        } finally {
+            $sw.Stop()
+            if ($client) { $client.Dispose() }
+            if ($handler) { $handler.Dispose() }
+        }
+
+        $okCodes = @($e.Ok)
+        $pass = ($code -gt 0) -and ($okCodes -contains $code)
+        if (-not $pass) { $failed++ }
+        $ms = $sw.ElapsedMilliseconds
+        $line = "  {0,-16} {1,-10} {2,6}ms" -f $e.Name, $result, $ms
+        if ($pass) { Write-Host $line -ForegroundColor Green } else { Write-Host $line -ForegroundColor Red }
+    }
+
+    Write-Host ''
+    if ($failed -eq 0) {
+        Write-Ok '全部端点连通，代理链路正常'
+        Write-Info '若 Antigravity 仍无法进入，请查看 %APPDATA%\Antigravity\logs\language_server.log'
+    } else {
+        Write-Warn "$failed 个端点不可用：代理节点或分流规则存在问题"
+        Write-Info '建议：换节点后重测；确认 *.googleapis.com / *.google.com 走代理而非 DIRECT'
+    }
+}
+
 function Invoke-UninstallAll([switch]$Yes) {
     Write-Title '一键卸载'
     Write-Info '将恢复 Antigravity 快捷方式、删除代理启动器、关闭 Cockpit 代理注入'
@@ -605,6 +680,10 @@ if ($Mode -eq 'uninstall') {
     Invoke-UninstallAll -Yes
     exit 0
 }
+if ($Mode -eq 'test') {
+    Test-ProxyConnectivity
+    exit 0
+}
 
 $Quit = $false
 while (-not $Quit) {
@@ -626,9 +705,10 @@ while (-not $Quit) {
     Write-Host '   8. 启动 Cockpit Tools'
     Write-Host '   9. 一键修复（同步 Cockpit 代理 + 安装启动器）'
     Write-Host '  10. 一键卸载（恢复快捷方式 + 关闭 Cockpit 代理）'
+    Write-Host '  11. 代理连通性检测（Antigravity 依赖的 Google 端点）'
     Write-Host '   0. 退出'
     Write-Host ''
-    $choice = Read-Host '   请选择 [0-9 / 10]'
+    $choice = Read-Host '   请选择 [0-9 / 10 / 11]'
 
     switch ($choice) {
         '1' {
@@ -686,11 +766,14 @@ while (-not $Quit) {
         '10' {
             Invoke-UninstallAll
         }
+        '11' {
+            Test-ProxyConnectivity
+        }
         '0' {
             $Quit = $true
         }
         default {
-            Write-Warn '无效选择，请输入 0-9 或 10'
+            Write-Warn '无效选择，请输入 0-9、10 或 11'
         }
     }
 

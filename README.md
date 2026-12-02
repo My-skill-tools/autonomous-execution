@@ -62,6 +62,7 @@ autonomous-execution/
 8. 启动 Cockpit Tools
 9. 一键修复（同步 Cockpit 代理 + 安装启动器）
 10. 一键卸载（恢复快捷方式 + 关闭 Cockpit 代理）
+11. 代理连通性检测（Antigravity 依赖的 Google 端点）
 0. 退出
 ```
 
@@ -73,7 +74,10 @@ autonomous-execution/
 autonomous-client.bat --status
 autonomous-client.bat --fix
 autonomous-client.bat --uninstall
+autonomous-client.bat --test
 ```
+
+`--test` 会通过当前系统代理依次访问 Antigravity 依赖的 Google 端点（google.com、accounts.google.com、www.googleapis.com、daily-cloudcode-pa.googleapis.com），逐个显示状态码与耗时，用于区分「代理没通」和「注入没生效」。
 
 > 实现：BAT 仅作启动器，菜单逻辑在 `scripts/client-menu.ps1`（Windows 自带 PowerShell 5.1，无第三方依赖）。
 
