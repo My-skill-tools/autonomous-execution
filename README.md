@@ -61,6 +61,7 @@ autonomous-execution/
 7. 启动 Antigravity
 8. 启动 Cockpit Tools
 9. 一键修复（同步 Cockpit 代理 + 安装启动器）
+10. 一键卸载（恢复快捷方式 + 关闭 Cockpit 代理）
 0. 退出
 ```
 
@@ -71,6 +72,7 @@ autonomous-execution/
 ```powershell
 autonomous-client.bat --status
 autonomous-client.bat --fix
+autonomous-client.bat --uninstall
 ```
 
 > 实现：BAT 仅作启动器，菜单逻辑在 `scripts/client-menu.ps1`（Windows 自带 PowerShell 5.1，无第三方依赖）。

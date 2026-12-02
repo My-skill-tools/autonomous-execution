@@ -6,6 +6,7 @@ set "SCRIPT=%~dp0scripts\client-menu.ps1"
 set "ARG=%~1"
 if "%ARG%"=="--status" set "ARG=status"
 if "%ARG%"=="--fix" set "ARG=fix"
+if "%ARG%"=="--uninstall" set "ARG=uninstall"
 
 if not exist "%SCRIPT%" (
     echo [ERROR] Missing file: %SCRIPT%

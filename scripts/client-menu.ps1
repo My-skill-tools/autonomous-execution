@@ -555,6 +555,22 @@ function Invoke-Fix {
     Write-Info '请重启 Cockpit，再从 Cockpit 切换账号启动 Antigravity'
 }
 
+function Invoke-UninstallAll([switch]$Yes) {
+    Write-Title '一键卸载'
+    Write-Info '将恢复 Antigravity 快捷方式、删除代理启动器、关闭 Cockpit 代理注入'
+    if (-not $Yes) {
+        $confirm = Read-Host '   输入 y 确认卸载，直接回车取消'
+        if ($confirm -notmatch '^[yY]') {
+            Write-Info '已取消，未做任何修改'
+            return
+        }
+    }
+    Uninstall-Launcher
+    Set-CockpitProxy -Enable $false
+    Write-Ok '一键卸载完成'
+    Write-Info '自主规则不受影响；如需移除请手动删除 .gemini 下的规则文件'
+}
+
 # ------------------------------------------------------------
 # 主程序
 # ------------------------------------------------------------
@@ -564,6 +580,10 @@ if ($Mode -eq 'status') {
 }
 if ($Mode -eq 'fix') {
     Invoke-Fix
+    exit 0
+}
+if ($Mode -eq 'uninstall') {
+    Invoke-UninstallAll -Yes
     exit 0
 }
 
@@ -586,9 +606,10 @@ while (-not $Quit) {
     Write-Host '   7. 启动 Antigravity'
     Write-Host '   8. 启动 Cockpit Tools'
     Write-Host '   9. 一键修复（同步 Cockpit 代理 + 安装启动器）'
+    Write-Host '  10. 一键卸载（恢复快捷方式 + 关闭 Cockpit 代理）'
     Write-Host '   0. 退出'
     Write-Host ''
-    $choice = Read-Host '   请选择 [0-9]'
+    $choice = Read-Host '   请选择 [0-9 / 10]'
 
     switch ($choice) {
         '1' {
@@ -643,11 +664,14 @@ while (-not $Quit) {
         '9' {
             Invoke-Fix
         }
+        '10' {
+            Invoke-UninstallAll
+        }
         '0' {
             $Quit = $true
         }
         default {
-            Write-Warn '无效选择，请输入 0-9'
+            Write-Warn '无效选择，请输入 0-9 或 10'
         }
     }
 
